@@ -1,0 +1,4 @@
+src/
+build/
+logs/
+__pycache__/
