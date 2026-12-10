@@ -60,11 +60,31 @@ No jogo, vá **sempre ao mesmo ponto**, aperte **Shift_L+F2** e não mexa. O Man
 | … | leve | | | | |
 | … | ray tracing | | | | |
 
+Para descobrir o gargalo (CPU, GPU ou VRAM) direto do driver, rode em outro terminal enquanto joga:
+
+```bash
+scripts/gpu-monitor.sh noheap   # Ctrl+C ao fechar o jogo
+scripts/gpu-monitor.sh resumo
+```
+
+GPU abaixo de ~90% de uso com FPS baixo = gargalo de CPU. VRAM perto de 8 GB = VRAM estourando.
+
 Depois de um travamento, veja se o driver registrou erro de GPU:
 
 ```bash
 journalctl -k -b -1 | grep -i xid    # -b -1 = boot anterior (se precisou reiniciar)
 ```
+
+### DLSS está mesmo ativo?
+
+O dxvk-nvapi (já incluso e ligado no Proton 9+) mostra o indicador oficial do DLSS no canto da tela,
+com versão, preset e resolução interna:
+
+```
+DXVK_NVAPI_SET_NGX_DEBUG_OPTIONS=DLSSIndicator=1024,DLSSGIndicator=2 %command%
+```
+
+A mudança fica gravada no registro do prefixo. Para tirar o indicador, rode uma vez com `DLSSIndicator=0,DLSSGIndicator=0`.
 
 ## Riscos e como reverter
 
@@ -101,4 +121,22 @@ Medição com MangoHud (60 s parado no mesmo ponto; 2 rodadas por config, prelim
 
 O heap dá ~7% a mais na média e ~7% a menos no 1% low: com tão poucas rodadas, é praticamente empate.
 O Frame Gen gera artefatos e borrões na interface. A NVIDIA lista problemas parecidos [no Windows também](https://nvidia.custhelp.com/app/answers/detail/a_id/5822/~/crimson-desert-known-issues), e com base de ~35 FPS a interpolação tem pouca informação para trabalhar.
+Gargalo (gpu-monitor, heap desligado, ReBAR **desligado**, ~8 min de jogo): GPU ≥ 85% de uso em 78% do tempo
+(≥ 95% em 57%), VRAM máx. 6,5 de 8 GB, clock ~2,77 GHz em PCIe 3.0 x8. A GPU é o limite na maior parte do tempo,
+e a VRAM não estourou. O vkd3d-proton registra *"Assuming small BAR situation"*.
+
+**Resizable BAR** (heap desligado, mesmo ponto, mesmos gráficos):
+
+| ReBAR | Rodadas | FPS médio | 1% low | Pior quadro |
+|---|---|---|---|---|
+| desligado (BAR1 256 MB) | 2 | 35,2 | 18,8 | 83 ms |
+| **ligado (BAR1 8 GB)** | 2 | **45,5 (+29%)** | **25,0 (+33%)** | 61 ms |
+| ligado, dentro da cidade (sem par sem ReBAR) | 1 | 38,9 | 21,3 | 66 ms |
+
+Mesmo ponto fora da cidade nas rodadas comparadas; a cidade é a área mais pesada do jogo.
+
+Com ReBAR a GPU entrega mais FPS usando *menos* (90% → 85% em média): antes, parte do "uso" era a GPU
+esperando dados da RAM pelo PCIe 3.0 x8. Sem ReBAR o vkd3d-proton coloca os upload heaps na RAM; com ReBAR,
+na VRAM. **Ligue Above 4G Decoding + Re-Size BAR na BIOS** — é o maior ganho medido até agora.
+
 **Recomendação atual para este jogo:** `VKD3D_CONFIG=no_descriptor_heap %command%`.

@@ -16,7 +16,9 @@ case "${1:-}" in
   opts)
     label="${2:?label: heap | noheap | <outro>}"
     extra=""
-    [ "$label" = noheap ] && extra="VKD3D_CONFIG=no_descriptor_heap "
+    # Qualquer label que comece com "noheap" (noheap, noheap-rebar...) desliga o heap.
+    [[ "$label" == noheap* ]] && extra="VKD3D_CONFIG=no_descriptor_heap "
+    # Importante: o MangoHud NÃO cria a pasta de saída; sem ela, os logs somem sem aviso.
     mkdir -p "$LOGS/$label"
     # no_display: sem HUD na tela (não interfere na medição); o log funciona igual.
     echo "${extra}MANGOHUD=1 MANGOHUD_CONFIG=no_display,output_folder=$LOGS/$label,log_duration=$DUR %command%"

@@ -10,7 +10,9 @@ def frametimes(path: Path) -> list[float]:
     # O CSV do MangoHud tem um cabeçalho com dados do sistema antes da tabela;
     # a tabela começa na linha que começa por "fps,".
     lines = path.read_text(errors="ignore").splitlines()
-    start = next(i for i, l in enumerate(lines) if l.startswith("fps,"))
+    start = next((i for i, l in enumerate(lines) if l.startswith("fps,")), None)
+    if start is None:  # não é log do MangoHud (ex.: logs/gpu do gpu-monitor.sh)
+        return []
     ft = [float(r["frametime"]) for r in csv.DictReader(lines[start:]) if r.get("frametime")]
     # Com frame generation o MangoHud às vezes grava frametimes absurdos (horas). Um quadro
     # de mais de 10 s não é stutter, é erro de medição: descarta e avisa.
@@ -31,7 +33,8 @@ def stats(ft: list[float]) -> tuple[float, float]:
 def main(logdir: Path) -> None:
     rows = []
     for d in sorted(p for p in logdir.iterdir() if p.is_dir()):
-        runs = [stats(frametimes(f)) for f in sorted(d.glob("*.csv")) if not f.name.endswith("_summary.csv")]
+        fts = [frametimes(f) for f in sorted(d.glob("*.csv")) if not f.name.endswith("_summary.csv")]
+        runs = [stats(ft) for ft in fts if ft]
         if runs:
             rows.append((d.name, len(runs), statistics.mean(r[0] for r in runs), statistics.mean(r[1] for r in runs)))
     if not rows:
