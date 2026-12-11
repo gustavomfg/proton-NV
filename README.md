@@ -5,7 +5,7 @@ Proton focado em jogos **DirectX 12 em GPUs NVIDIA no Linux**.
 Não é um fork do Proton. É o **Proton Experimental oficial** com:
 
 - **vkd3d-proton compilado do git** (a camada que traduz D3D12 → Vulkan), para pegar correções antes de chegarem ao Proton;
-- **defaults para NVIDIA** em `user_settings.py` (cache de shaders maior);
+- **defaults para NVIDIA** em `user_settings.py` (cache de shaders maior, preset mais novo do DLSS Frame Generation);
 - **scripts de benchmark** para medir antes de mexer em qualquer código.
 
 ## Por que DX12 perde desempenho na NVIDIA
@@ -86,6 +86,24 @@ DXVK_NVAPI_SET_NGX_DEBUG_OPTIONS=DLSSIndicator=1024,DLSSGIndicator=2 %command%
 
 A mudança fica gravada no registro do prefixo. Para tirar o indicador, rode uma vez com `DLSSIndicator=0,DLSSGIndicator=0`.
 
+## Deu problema? Comece aqui
+
+Toda opção abaixo vai em **Steam → Propriedades do jogo → Opções de inicialização**.
+O que você escreve ali **sempre vence** os padrões do Proton-NV (`user_settings.py`), e apagar a linha desfaz a mudança.
+
+| Sintoma | O que fazer |
+|---|---|
+| **Tela preta, artefatos, texturas corrompidas ou o PC congela** | 1. `VKD3D_CONFIG=no_descriptor_heap %command%` (desliga o caminho novo do vkd3d-proton, a causa mais comum).<br>2. Ainda quebrado? Volte o jogo para o **Proton oficial**. Se lá funciona, o problema é do Proton-NV: abra uma issue.<br>3. Se congelou, veja se a GPU registrou erro: `journalctl -k -b -1 \| grep -i xid` |
+| **Interface borrada ou tremendo com DLSS Frame Generation** | O Proton-NV já pede o preset mais novo do frame gen. Confira com o indicador do DLSS (seção [DLSS está mesmo ativo?](#dlss-está-mesmo-ativo)): na linha de cima, `UIR` deve mostrar `OFF` ou `ON`, e não `N/A`. Se o jogo não envia a imagem sem HUD (`Hudless: No`), parte do glitch é do próprio jogo. |
+| **Frame gen ficou pior que no Proton oficial** | `DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE=off %command%` deixa o frame gen igual ao do Proton oficial. |
+| **Quer ver o que o Proton-NV ligou** | `cat ~/.local/share/Steam/compatibilitytools.d/Proton-NV/user_settings.py`. Cada padrão tem um comentário explicando o que faz e como desligar. (O `PROTON_LOG` não lista essas variáveis.) |
+
+Para combinar várias, junte na mesma linha antes do `%command%`, separando por espaço:
+
+```
+VKD3D_CONFIG=no_descriptor_heap DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE=off %command%
+```
+
 ## Riscos e como reverter
 
 - **Voltar ao normal:** troque o jogo de volta para o Proton oficial. O Proton copia as DLLs do vkd3d-proton para o prefixo **em todo início de jogo**, então as originais voltam sozinhas.
@@ -138,5 +156,12 @@ Mesmo ponto fora da cidade nas rodadas comparadas; a cidade é a área mais pesa
 Com ReBAR a GPU entrega mais FPS usando *menos* (90% → 85% em média): antes, parte do "uso" era a GPU
 esperando dados da RAM pelo PCIe 3.0 x8. Sem ReBAR o vkd3d-proton coloca os upload heaps na RAM; com ReBAR,
 na VRAM. **Ligue Above 4G Decoding + Re-Size BAR na BIOS** — é o maior ganho medido até agora.
+
+**DLSS e Frame Generation** (indicador do dxvk-nvapi, ReBAR ligado):
+
+- O DLSS funciona: SR 310.9.1, preset K, 1280×720 → 1920×1080 (modo Qualidade).
+- No frame gen (DLSSG 310.9.1, 2x), o jogo **não** envia a imagem sem HUD nem a máscara da interface (`Hudless: No`, `UIAlpha: No`). Por isso o frame gen interpola o HUD junto com o cenário.
+- Com o preset mais novo forçado (`DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE=on` + `..._RENDER_PRESET_SELECTION=render_preset_latest`), o campo `UIR` passou de `N/A` para `OFF` e **os glitches da interface diminuíram visivelmente**. A DLL continua a 310.9.1; o preset já estava dentro dela. Isso agora é padrão no Proton-NV.
+- A fluidez com frame gen ainda parece menor que no Windows (sem VRR nos dois). Suspeitas: o vsync forçado do compositor (Hyprland sem `immediate`) e o FPS base mais baixo. Ainda não foi medido.
 
 **Recomendação atual para este jogo:** `VKD3D_CONFIG=no_descriptor_heap %command%`.

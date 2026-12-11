@@ -9,6 +9,13 @@ user_settings = {
     # Descriptor heap: já é o padrão no vkd3d-proton 3.2+, nada a fazer aqui.
     # Para desligar num jogo:  VKD3D_CONFIG=no_descriptor_heap %command%
 
+    # DLSS Frame Generation: pede ao driver o preset mais novo que já existe na DLL do jogo
+    # (via dxvk-nvapi). No Crimson Desert reduziu os glitches da interface com frame gen.
+    # Jogos sem DLSS frame gen ignoram. Para desligar num jogo:
+    #   DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE=off %command%
+    "DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE": "on",
+    "DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION": "render_preset_latest",
+
     # Log do Proton (descomente para depurar; fica em ~/steam-<appid>.log):
     # "PROTON_LOG": "1",
 }
